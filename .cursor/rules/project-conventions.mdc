@@ -40,7 +40,7 @@ alwaysApply: true
 - **Реестр в памяти**: структура с ключом **Коллекторы** (массив). **PrometheusRegistry** — первый параметр реестра:
   `Зарегистрировать(Реестр, Коллектор)`, `Собрать(Реестр)`.
 - **Длина строки**: не более 120 символов (BSL LS). Длинные комментарии и код разбивать.
-- **Ориентиры**: `src/cfe/prometheus_client/` (CommonModules, HTTPServices, InformationRegisters); сбор и текст —
+- **Ориентиры**: `src/cfe/prometheus-client/` (CommonModules, HTTPServices, InformationRegisters); сбор и текст —
   **PrometheusFacade**; встроенные метрики задаются в **PrometheusRegistryStorage** (`prometheus_client_*`).
 
 ## Стиль общения
