@@ -82,7 +82,6 @@
 			</ConfigurationInformationAddress>
 		</Properties>
 		<ChildObjects>
-			<Language>Русский</Language>
 			<Subsystem>PrometheusПроект_Тест</Subsystem>
 			<Role>PrometheusПроект_ОсновнаяРоль</Role>
 			<CommonModule>PrometheusПроект_ТестМетрикХелпер</CommonModule>

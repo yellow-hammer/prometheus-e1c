@@ -82,7 +82,6 @@
 			</ConfigurationInformationAddress>
 		</Properties>
 		<ChildObjects>
-			<Language>Русский</Language>
 			<Subsystem>PrometheusКлиент</Subsystem>
 			<Role>PrometheusОсновнаяРоль</Role>
 			<CommonModule>PrometheusCollectorRegistry</CommonModule>
