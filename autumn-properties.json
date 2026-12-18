@@ -1,0 +1,41 @@
+{
+    "$schema": "https://github.com/vanessa-opensource/vanessa-runner/releases/download/v3.1.0/vrunner-settings-schema.json",
+    "vrunner": {
+        "ibconnection": "/F./build/ib",
+        "workspace": ".",
+        "v8version": "8.3.27",
+        "locale": "ru",
+        "language": "ru",
+        "additional": "/DisplayAllFunctions /iTaxi",
+        "test": {
+            "vanessa": {
+                "bddrunner-path": "./oscript_modules/vanessa-automation-single/vanessa-automation-single.epf",
+                "vanessasettings": "./tools/VAParams.json",
+                "additional": "/DisplayAllFunctions"
+            },
+            "xunit": {
+                "xddConfig": "./tools/xUnitParams.json",
+                "pathxunit": "./oscript_modules/add/xddTestRunner.epf",
+                "testspath": "./oscript_modules/add/tests/smoke",
+                "report-format": ["junit", "allure"],
+                "report-path": "build/out/smoke",
+                "xddExitCodePath": "./build/xddExitCodePath.txt"
+            }
+        },
+        "validate": {
+            "syntax-check": {
+                "groupbymetadata": true,
+                "report-format": ["junit", "allure"],
+                "report-path": "build/out/syntax-check",
+                "mode": [
+                    "ExtendedModulesCheck",
+                    "ThinClient",
+                    "WebClient",
+                    "Server",
+                    "ExternalConnection",
+                    "ThickClientOrdinaryApplication"
+                ]
+            }
+        }
+    }
+}
