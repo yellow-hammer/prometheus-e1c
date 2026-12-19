@@ -20,6 +20,9 @@
                 "report-format": ["junit", "allure"],
                 "report-path": "build/out/smoke",
                 "xddExitCodePath": "./build/xddExitCodePath.txt"
+            },
+            "yaxunit": {
+                "yaxunit-config": "tools/yaxunit.json"
             }
         },
         "validate": {
