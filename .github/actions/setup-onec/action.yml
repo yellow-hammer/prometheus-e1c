@@ -1,0 +1,65 @@
+name: setup-onec
+description: OneScript, yard, платформа 1С с releases.1c.ru
+
+runs:
+  using: composite
+  steps:
+    - uses: otymko/setup-onescript@v1.5.1
+      with:
+        version: stable
+
+    - name: yard
+      shell: bash
+      run: |
+        opm install opm
+        opm install yard
+        YARD_OS="$(find "$HOME/.local/share/ovm" -path '*/yard/src/yard.os' -print -quit)"
+        if [ -z "$YARD_OS" ]; then
+          echo "yard.os не найден"
+          exit 1
+        fi
+        echo "YARD_OS=$YARD_OS" >> "$GITHUB_ENV"
+
+    - name: Зависимости Linux
+      working-directory: ${{ runner.temp }}
+      shell: bash
+      run: |
+        curl -fsSL --retry 3 -o enchant.deb \
+          https://archive.ubuntu.com/ubuntu/pool/universe/e/enchant/libenchant1c2a_1.6.0-11.3build1_amd64.deb
+        echo '61fcfff6f79c871350b1c2f674bdf6f1cc19e9e808687f7abb005cdfc19264a6  enchant.deb' | sha256sum -c -
+        sudo apt-get update
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./enchant.deb fontconfig libgsf-1-114 libglib2.0-0 \
+          libodbc1 libwebkit2gtk-4.0-37 libglu1-mesa xvfb xauth locales unzip
+        sudo locale-gen ru_RU.UTF-8
+        echo 'LANG=ru_RU.UTF-8' >> "$GITHUB_ENV"
+
+    - name: Платформа
+      shell: bash
+      run: oscript .github/scripts/install-onec.os
+
+    # PATH и переменные пишем из bash и срезаем \r: OneScript
+    # ЗаписьТекста часто оставляет CRLF, и GitHub кладёт его в значение.
+    - name: Каталог платформы в PATH
+      shell: bash
+      run: |
+        set -euo pipefail
+        strip_cr() { printf '%s' "$1" | tr -d '\r'; }
+        IBCMD="$(strip_cr "${IBCMD:-}")"
+        ONEC_BIN="$(strip_cr "${ONEC_BIN:-}")"
+        ONEC_VERSION_USED="$(strip_cr "${ONEC_VERSION_USED:-}")"
+        ONEC_VERSION_MASK="$(strip_cr "${ONEC_VERSION_MASK:-}")"
+        if [ -z "$ONEC_BIN" ] || [ -z "$IBCMD" ]; then
+          echo "install-onec.os не выставил ONEC_BIN/IBCMD"
+          exit 1
+        fi
+        {
+          echo "IBCMD=$IBCMD"
+          echo "ONEC_BIN=$ONEC_BIN"
+          echo "ONEC_VERSION_USED=$ONEC_VERSION_USED"
+          echo "ONEC_VERSION_MASK=$ONEC_VERSION_MASK"
+        } >> "$GITHUB_ENV"
+        echo "$ONEC_BIN" >> "$GITHUB_PATH"
+        echo "Платформа: $IBCMD"
+        for tool in ibcmd ibsrv 1cv8 1cv8c; do
+          test -x "$ONEC_BIN/$tool"
+        done

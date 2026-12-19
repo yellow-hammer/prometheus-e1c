@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 3s
+  scrape_timeout: 2s
+
+scrape_configs:
+  - job_name: e1c-auto
+    metrics_path: /ib/hs/metrics
+    static_configs:
+      - targets: ["127.0.0.1:8314"]
+
+  - job_name: e1c-text
+    scrape_protocols: [PrometheusText0.0.4]
+    metrics_path: /ib/hs/metrics
+    static_configs:
+      - targets: ["127.0.0.1:8314"]
+
+  - job_name: e1c-openmetrics
+    scrape_protocols: [OpenMetricsText1.0.0]
+    metrics_path: /ib/hs/metrics
+    static_configs:
+      - targets: ["127.0.0.1:8314"]

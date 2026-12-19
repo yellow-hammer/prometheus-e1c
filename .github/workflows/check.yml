@@ -1,0 +1,153 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Проверкам нужно только читать репозиторий.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Проверки на ${{ matrix.title }}
+    # В PR из форков недоступны секреты releases.1c.ru.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Формат выгрузки 2.20 поддерживается с 8.3.27.
+          - id: min
+            title: 8.3 минимальная
+            series: '8\.3'
+            min_version: "8.3.27"
+            pick: oldest
+          - id: latest
+            title: последняя доступная
+            series: '8\.[35]'
+            min_version: "8.3.27"
+            pick: newest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-onec
+        env:
+          YARD_RELEASES_USER: ${{ secrets.ONEC_LOGIN }}
+          YARD_RELEASES_PWD: ${{ secrets.ONEC_PASSWORD }}
+          ONEC_SERIES: ${{ matrix.series }}
+          ONEC_MIN_VERSION: ${{ matrix.min_version }}
+          ONEC_PICK: ${{ matrix.pick }}
+
+      - name: Vanessa-runner
+        run: |
+          set -euo pipefail
+          opm install -l vanessa-runner@3.1.0
+          echo "$GITHUB_WORKSPACE/oscript_modules/bin" >> "$GITHUB_PATH"
+
+      - name: Установить Prometheus
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o prometheus.tar.gz \
+            https://github.com/prometheus/prometheus/releases/download/v3.13.1/prometheus-3.13.1.linux-amd64.tar.gz
+          echo '962b812371aff838d152b6ff2d56fdb7a6396f5542f48ebf73421b9721f0d103  prometheus.tar.gz' | sha256sum -c -
+          tar -xzf prometheus.tar.gz --strip-components=1 prometheus-3.13.1.linux-amd64/prometheus
+
+      - name: ИБ и расширения
+        run: |
+          set -euo pipefail
+          vrunner infobase init --settings autumn-properties.json --ibcmd --v8version "$ONEC_VERSION_MASK" \
+            --src src/cf \
+            --ext src/cfe/prometheus-client --ext src/cfe/prometheus-project-example \
+            --ext tests/cfe/yaxunit --ext tests/cfe/yaxunit-tests
+          for ext in prometheus_client prometheus_project_example YAXUNIT PrometheusTests; do
+            ibcmd infobase config extension update --db-path="$GITHUB_WORKSPACE/build/ib" \
+              --name="$ext" --safe-mode=no --unsafe-action-protection=no
+          done
+
+      - name: YAxUnit
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/build/out/yaxunit"
+          mkdir -p "$out" "$RUNNER_TEMP/ibsrv"
+          ibsrv --config=tests/ibsrv.yaml --db-path="$GITHUB_WORKSPACE/build/ib" --data="$RUNNER_TEMP/ibsrv" \
+            --disable-direct-gate --disable-ssh-gate > "$out/ibsrv.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" ${prometheus_pid:-} 2>/dev/null || true; wait || true' EXIT
+          url=http://127.0.0.1:8314/ib/
+          curl -fsS --retry 60 --retry-connrefused --retry-delay 1 "$url" -o /dev/null
+
+          run_tests() {
+            jq --arg dir "$out/$1" \
+              '.reportPath = ($dir + ".xml") | .exitCode = ($dir + ".txt") |
+               .logging = {file: ($dir + "-yaxunit.log"), enable: true, level: "debug"} | '"$2" \
+              tools/yaxunit.json > "$RUNNER_TEMP/$1.json"
+            timeout 5m xvfb-run -a vrunner test yaxunit --settings autumn-properties.json \
+              --v8version "$ONEC_VERSION_MASK" --ibconnection "/WS$url" --yaxunit-config "$RUNNER_TEMP/$1.json"
+          }
+
+          # Фоновый сбор нельзя запускать до проверки точного прироста счётчика GET.
+          run_tests http '.settings["ПортМетрик"] = 8314'
+          "$RUNNER_TEMP/prometheus" --config.file=tests/prometheus.yml --storage.tsdb.path="$RUNNER_TEMP/tsdb" \
+            --web.listen-address=127.0.0.1:9090 > "$out/prometheus.log" 2>&1 &
+          prometheus_pid=$!
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:9090/-/ready
+          run_tests prometheus '.settings["ПортPrometheus"] = 9090 | .filter.tests = ["ПромТест_Метрики.СборРеальнымPrometheus"]'
+
+      - name: Отчет YAxUnit
+        run: |
+          set -euo pipefail
+          out=build/out/yaxunit
+          for run in http prometheus; do
+            if [ ! -s "$out/$run.xml" ] || [ ! -s "$out/$run.txt" ]; then
+              echo "Не создан отчет YAxUnit для $run"
+              exit 1
+            fi
+            if [ -f "$out/$run-yaxunit.log" ] && grep -A 4 "Ошибка инициализации" "$out/$run-yaxunit.log"; then
+              exit 1
+            fi
+            # В файле кода возврата есть BOM.
+            code="$(tr -cd '0-9-' < "$out/$run.txt")"
+            if [ "$code" != "0" ]; then
+              echo "YAxUnit ($run) вернул код $code"
+              exit 1
+            fi
+          done
+
+          # В именованных наборах YAxUnit пишет имя модуля в classname.
+          for xml in tests/cfe/yaxunit-tests/CommonModules/*.xml; do
+            module="$(basename "$xml" .xml)"
+            if ! grep -Fq "classname=\"$module\"" "$out/http.xml"; then
+              echo "Модуль $module не попал в отчет"
+              exit 1
+            fi
+          done
+          if ! grep -q '<testcase ' "$out/prometheus.xml" || grep -q '<skipped' "$out/prometheus.xml"; then
+            echo "Тест сбора Prometheus не выполнен"
+            exit 1
+          fi
+
+      - name: Проверка метаданных
+        run: |
+          set -euo pipefail
+          ibcmd config check --db-path="$GITHUB_WORKSPACE/build/ib"
+          for ext in prometheus_client prometheus_project_example PrometheusTests; do
+            ibcmd config check --db-path="$GITHUB_WORKSPACE/build/ib" --extension="$ext"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yaxunit-${{ matrix.id }}
+          path: build/out/yaxunit/
