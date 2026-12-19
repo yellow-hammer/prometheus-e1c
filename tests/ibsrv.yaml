@@ -1,0 +1,10 @@
+server:
+  address: localhost
+  port: 8314
+http:
+  - base: /ib
+    http-services:
+      service:
+        - name: PrometheusMetricsEndpoint
+          root: metrics
+          publish: yes
