@@ -32,11 +32,13 @@ jobs:
             series: '8\.3'
             min_version: "8.3.27"
             pick: oldest
+            build: true
           - id: latest
             title: последняя доступная
             series: '8\.[35]'
             min_version: "8.3.27"
             pick: newest
+            build: false
 
     steps:
       - uses: actions/checkout@v4
@@ -146,8 +148,27 @@ jobs:
             ibcmd config check --db-path="$GITHUB_WORKSPACE/build/ib" --extension="$ext"
           done
 
+      - name: Собрать CF и CFE
+        if: matrix.build && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          mkdir -p build/out/package
+          options=(--settings autumn-properties.json --ibcmd --v8version "$ONEC_VERSION_MASK" --temp-db)
+          vrunner cf compile "${options[@]}" --src src/cf build/out/package/1Cv8.cf
+          for name in prometheus-client prometheus-project-example; do
+            vrunner cfe compile "${options[@]}" --src "src/cfe/$name" \
+              --extension-name "${name//-/_}" "build/out/package/$name.cfe"
+          done
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: yaxunit-${{ matrix.id }}
           path: build/out/yaxunit/
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.build && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: package
+          path: build/out/package/
+          if-no-files-found: error
