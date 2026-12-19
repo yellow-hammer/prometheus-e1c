@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/check.yml
+    secrets: inherit
+
+  publish:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      # Полная история и теги нужны git-cliff для сборки журнала изменений.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version совпадает с тегом
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' src/cfe/prometheus-client/Configuration.xml | head -1)"
+          if [ "$version" != "$tag" ] || ! grep -Fq ".Версия(\"$tag\")" packagedef; then
+            echo "Версия prometheus-client или packagedef не совпадает с тегом $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: build/out/package
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Кэш cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+          key: ${{ runner.os }}-cargo-git-cliff
+          restore-keys: |
+            ${{ runner.os }}-cargo-git-cliff
+
+      - name: Установить git-cliff
+        run: |
+          if ! command -v git-cliff &> /dev/null; then
+            cargo install git-cliff --locked
+          fi
+          git-cliff --version
+
+      - name: Сгенерировать CHANGELOG
+        id: changelog
+        run: |
+          set -euo pipefail
+          git-cliff --config cliff.toml --output CHANGELOG.md
+
+          # В текст релиза идет только раздел текущей версии.
+          NOTES="$(awk '/^## \[/ { if (found) exit; found = 1 } found { print }' CHANGELOG.md)"
+          {
+            echo 'notes<<NOTES_EOF'
+            echo "$NOTES"
+            echo NOTES_EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Закоммитить CHANGELOG
+        run: |
+          set -euo pipefail
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git checkout main
+          git add CHANGELOG.md
+          if git diff --staged --quiet; then
+            echo "CHANGELOG.md без изменений"
+          else
+            git commit -m "chore(release): обновили журнал изменений"
+            git push origin main
+          fi
+
+      - name: Создать релиз
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/out/package/1Cv8.cf
+            build/out/package/prometheus-client.cfe
+            build/out/package/prometheus-project-example.cfe
+          body: ${{ steps.changelog.outputs.notes }}
