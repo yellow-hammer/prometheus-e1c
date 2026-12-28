@@ -26,6 +26,12 @@
 				<xr:Item xsi:type="xr:MDObjectRef">HTTPService.PrometheusMetricsEndpoint</xr:Item>
 				<xr:Item xsi:type="xr:MDObjectRef">CommonModule.PrometheusRegistryStorage</xr:Item>
 				<xr:Item xsi:type="xr:MDObjectRef">InformationRegister.PrometheusДанныеРеестра</xr:Item>
+				<xr:Item xsi:type="xr:MDObjectRef">CommonModule.PrometheusCalculator</xr:Item>
+				<xr:Item xsi:type="xr:MDObjectRef">CommonModule.PrometheusCalculatorApdex</xr:Item>
+				<xr:Item xsi:type="xr:MDObjectRef">CommonModule.PrometheusCalculatorExchange</xr:Item>
+				<xr:Item xsi:type="xr:MDObjectRef">ScheduledJob.PrometheusКалькуляторМетрик</xr:Item>
+				<xr:Item xsi:type="xr:MDObjectRef">InformationRegister.PrometheusИсточникиМетрик</xr:Item>
+				<xr:Item xsi:type="xr:MDObjectRef">InformationRegister.PrometheusПсевдонимыУзлов</xr:Item>
 			</Content>
 		</Properties>
 		<ChildObjects/>

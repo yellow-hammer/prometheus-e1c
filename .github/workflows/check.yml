@@ -42,6 +42,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - uses: ./.github/actions/setup-onec
         env:
@@ -107,11 +109,31 @@ jobs:
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:9090/-/ready
           run_tests prometheus '.settings["ПортPrometheus"] = 9090 | .filter.tests = ["ПромТест_Метрики.СборРеальнымPrometheus"]'
 
+      - name: YAxUnit на БСП
+        run: |
+          set -euo pipefail
+          vrunner infobase init --settings autumn-properties.json --ibcmd --v8version "$ONEC_VERSION_MASK" \
+            --ibconnection /F./build/ib-bsp --src fixtures/ssl31/src/cf \
+            --ext src/cfe/prometheus-client --ext tests/cfe/yaxunit --ext tests/cfe/yaxunit-tests
+          for ext in prometheus_client YAXUNIT PrometheusTests; do
+            ibcmd infobase config extension update --db-path="$GITHUB_WORKSPACE/build/ib-bsp" \
+              --name="$ext" --safe-mode=no --unsafe-action-protection=no
+          done
+          jq --arg dir "$GITHUB_WORKSPACE/build/out/yaxunit/bsp" \
+            '.reportPath = ($dir + ".xml") | .exitCode = ($dir + ".txt") |
+             .logging = {file: ($dir + "-yaxunit.log"), enable: true, level: "debug"} |
+             .filter.modules = ["ПромТест_ЗамерыВремени", "ПромТест_ОбменыДанными"]' \
+            tools/yaxunit.json > "$RUNNER_TEMP/bsp.json"
+          # Первый запуск БСП без этого ключа начинает заполнение базы.
+          timeout 5m xvfb-run -a vrunner run enterprise --settings autumn-properties.json --ibsrv \
+            --v8version "$ONEC_VERSION_MASK" --ibconnection /F./build/ib-bsp \
+            --command "RunUnitTests=$RUNNER_TEMP/bsp.json;ОтключитьЛогикуНачалаРаботыСистемы"
+
       - name: Отчет YAxUnit
         run: |
           set -euo pipefail
           out=build/out/yaxunit
-          for run in http prometheus; do
+          for run in http prometheus bsp; do
             if [ ! -s "$out/$run.xml" ] || [ ! -s "$out/$run.txt" ]; then
               echo "Не создан отчет YAxUnit для $run"
               exit 1
@@ -130,7 +152,7 @@ jobs:
           # В именованных наборах YAxUnit пишет имя модуля в classname.
           for xml in tests/cfe/yaxunit-tests/CommonModules/*.xml; do
             module="$(basename "$xml" .xml)"
-            if ! grep -Fq "classname=\"$module\"" "$out/http.xml"; then
+            if ! grep -Fq "classname=\"$module\"" "$out/http.xml" "$out/bsp.xml"; then
               echo "Модуль $module не попал в отчет"
               exit 1
             fi

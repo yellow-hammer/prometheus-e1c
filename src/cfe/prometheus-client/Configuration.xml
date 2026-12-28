@@ -91,8 +91,14 @@
 			<CommonModule>PrometheusRegistry</CommonModule>
 			<CommonModule>PrometheusFacade</CommonModule>
 			<CommonModule>PrometheusRegistryStorage</CommonModule>
+			<CommonModule>PrometheusCalculator</CommonModule>
+			<CommonModule>PrometheusCalculatorApdex</CommonModule>
+			<CommonModule>PrometheusCalculatorExchange</CommonModule>
 			<HTTPService>PrometheusMetricsEndpoint</HTTPService>
+			<ScheduledJob>PrometheusКалькуляторМетрик</ScheduledJob>
 			<InformationRegister>PrometheusДанныеРеестра</InformationRegister>
+			<InformationRegister>PrometheusИсточникиМетрик</InformationRegister>
+			<InformationRegister>PrometheusПсевдонимыУзлов</InformationRegister>
 		</ChildObjects>
 	</Configuration>
 </MetaDataObject>

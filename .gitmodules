@@ -1,0 +1,3 @@
+[submodule "fixtures/ssl31"]
+	path = fixtures/ssl31
+	url = https://github.com/yellow-hammer/ssl_3_1
