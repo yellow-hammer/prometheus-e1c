@@ -1,0 +1,8 @@
+# Для локальной публикации из tests/ibsrv.yaml.
+# Если Prometheus работает в контейнере, задайте доступный ему адрес сервера 1С.
+scrape_configs:
+  - job_name: "onec"
+    scrape_interval: 30s
+    metrics_path: /ib/hs/metrics
+    static_configs:
+      - targets: ["127.0.0.1:8314"]
