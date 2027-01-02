@@ -4,49 +4,47 @@
 [![telegram chat](https://img.shields.io/badge/telegram-chat-green.svg)](https://t.me/wonder_yellow)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/yellow-hammer/prometheus-e1c)
 
-Расширение для 1С:Предприятие 8: экспорт метрик в формате Prometheus для сбора и мониторинга (Prometheus, Grafana и др.).
+Расширение `prometheus-client` отдаёт метрики информационной базы 1С:Предприятия по HTTP.
+Можно считать события в коде приложения или собирать по расписанию показатели производительности
+и обменов из Библиотеки стандартных подсистем (БСП).
 
-Предоставляет HTTP-сервис с эндпоинтом **GET /metrics** в формате
-[Prometheus Text Format](https://prometheus.io/docs/instrumentation/exposition_formats/). Логика работы метрик и
-реестра совместима с библиотекой [prometheus](https://github.com/yellow-hammer/prometheus) и сервисом
-[prometheus-metrics](https://github.com/yellow-hammer/prometheus-metrics).
+## Первый запрос
 
-![Скриншот эндпоинта /metrics](doc/screenshot-hs.jpg)
+1. Установите `prometheus-client.cfe` из [выпуска](https://github.com/yellow-hammer/prometheus-e1c/releases).
+   Для версии с калькулятором нужна платформа 8.3.23 или новее. В выпуске 1.0.7 калькулятора ещё нет.
+2. Опубликуйте HTTP-сервис расширения `PrometheusMetricsEndpoint`.
+   Назначьте пользователю мониторинга роль `PrometheusОсновнаяРоль`.
+3. Откройте `<адрес публикации>/hs/metrics`. При публикации базы по пути `/ib`
+   полный путь к метрикам будет `/ib/hs/metrics`.
 
-## Установка и подключение
+При первом обращении к новой базе ответ содержит эти строки. Дальше счётчик растёт с каждым запросом.
 
-1. Добавьте расширение `prometheus-client` в информационную базу.
-2. Опубликуйте HTTP-сервис, эндпоинт `PrometheusMetricsEndpoint`.
-3. Добавьте роль `PrometheusОсновнаяРоль` пользователю, от имени которого Prometheus подключается за получением метрик.
-4. После публикации веб-сервиса метрики будут доступны по пути, соответствующему настройкам HTTP-сервиса, например
-   `GET <АдресПубликации>/hs/metrics`.
+```text
+prometheus_client_http_requests_total{handler="/metrics"} 1
+prometheus_client_up 1
+```
 
-## Использование в конфигурации
+[Подключение и диагностика](doc/README.md) · [Пример prometheus.yml](examples/prometheus.yml)
 
-Код фасада повторяет API библиотеки `prometheus` для OneScript и доступен в общем модуле `PrometheusFacade`.
-При создании метрики через фасад регистрация в реестре по умолчанию и сохранение выполняются автоматически.
+## Что измерять
 
-Типичный сценарий:
+| Задача | С чего начать |
+| --- | --- |
+| Считать события в проектном коде | [Счётчик с сохранением значения и демонстрационная обработка](examples/README.md) |
+| Оценить скорость операций и состояние обменов | [Настройка калькулятора, описание показателей и пример выдачи](doc/calculator.md) |
+| Собирать свои показатели по расписанию | [Подключение своего источника](examples/README.md#свой-источник) |
+| Отличить задержку обмена от остановки сбора | [Запросы PromQL](examples/promql.md) |
 
-1. Создайте метрику через фасад, например:
-   `Счетчик = PrometheusFacade.НовыйСчетчик("app_events_total", "Счётчик событий приложения");`
-2. В нужных местах кода вызывайте операции:
-   `PrometheusFacade.Инкремент(Счетчик);` или `PrometheusFacade.Наблюдать(Гистограмма, Значение);`
+Калькулятор входит в клиент. Задание **Prometheus. Калькулятор метрик** по умолчанию выключено.
+Для APDEX включите замеры БСП, задайте целевое время в профиле ключевых операций и включите задание.
+Для собственных метрик БСП не нужна.
 
-При необходимости ручной работы с реестром: `Реестр = PrometheusRegistryStorage.ПолучитьРеестр();`,
-`PrometheusRegistry.Зарегистрировать(Реестр, Коллектор);`, `PrometheusRegistryStorage.СохранитьРеестр(Реестр)`.
+## Разработка
 
-### Пример проектного хелпера
-
-В составе репозитория есть пример расширения `prometheus_project_example` с модулем
-`PrometheusПроект_ТестМетрикХелпер`. Он показывает, как для конкретного приложения выделить отдельный хелпер для своих
-метрик (обмен, бизнес-события, фоновые задания) поверх общего фасада `PrometheusFacade`.
-Рекомендуется для каждого потребителя метрик заводить свой хелпер-модуль в расширении и внутри него инкапсулировать создание и использование нужных метрик.
-
-## Для разработчиков
-
-- [CONTRIBUTING.md](CONTRIBUTING.md) — как внести вклад.
-- [doc/release.md](doc/release.md) — как выпустить релиз.
+- [Исходники расширений](src/cfe/README.md) и [тесты YAxUnit](tests/README.md)
+- [Как внести изменения](CONTRIBUTING.md) и [как подготовить выпуск](doc/release.md)
+- Библиотека [prometheus](https://github.com/yellow-hammer/prometheus)
+  и сервис [prometheus-metrics](https://github.com/yellow-hammer/prometheus-metrics) для OneScript
 
 ## Лицензия
 
@@ -56,7 +54,7 @@ MIT License. Подробности см. в файле [LICENSE](LICENSE).
 
 Ivan Karlo (<i.karlo@outlook.com>)
 
-При желании, отблагодарить автора можно по ссылке:
+Поддержать автора можно по одной из ссылок ниже.
 
 - [Boosty](https://boosty.to/1carlo/donate)
 - [Чаевые](https://pay.cloudtips.ru/p/d752cb43)

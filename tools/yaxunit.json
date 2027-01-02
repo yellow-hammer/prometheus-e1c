@@ -1,6 +1,7 @@
 {
     "filter": {
-        "extensions": ["PrometheusTests"]
+        "extensions": ["PrometheusTests"],
+        "modules": ["ПромТест_Метрики", "ПромТест_Калькулятор"]
     },
     "reportFormat": "jUnit",
     "reportPath": "./build/out/yaxunit/junit.xml",

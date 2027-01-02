@@ -44,7 +44,7 @@
 			<ConfigurationExtensionPurpose>AddOn</ConfigurationExtensionPurpose>
 			<KeepMappingToExtendedConfigurationObjectsByIDs>false</KeepMappingToExtendedConfigurationObjectsByIDs>
 			<NamePrefix>ПромТест_</NamePrefix>
-			<ConfigurationExtensionCompatibilityMode>Version8_3_27</ConfigurationExtensionCompatibilityMode>
+			<ConfigurationExtensionCompatibilityMode>Version8_3_20</ConfigurationExtensionCompatibilityMode>
 			<ScriptVariant>Russian</ScriptVariant>
 			<Vendor>yellow-hammer</Vendor>
 			<Version/>
@@ -53,6 +53,9 @@
 		</Properties>
 		<ChildObjects>
 			<CommonModule>ПромТест_Метрики</CommonModule>
+			<CommonModule>ПромТест_Калькулятор</CommonModule>
+			<CommonModule>ПромТест_ЗамерыВремени</CommonModule>
+			<CommonModule>ПромТест_ОбменыДанными</CommonModule>
 		</ChildObjects>
 	</Configuration>
 </MetaDataObject>

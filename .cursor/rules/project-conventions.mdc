@@ -27,7 +27,7 @@ alwaysApply: true
 | `PrometheusTextFormat.os` | `PrometheusTextFormat`        |
 | `CollectorRegistry`       | `PrometheusCollectorRegistry` |
 
-Только здесь: `PrometheusRegistryStorage`, HTTP-сервис метрик.
+Только здесь: `PrometheusRegistryStorage`, HTTP-сервис метрик, калькулятор метрик `PrometheusCalculator*`.
 
 ## Важные аспекты
 
